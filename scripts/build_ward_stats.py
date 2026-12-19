@@ -10,7 +10,7 @@
 その区を数える。筆は98万件あるので、区の広さに応じた重みがそのまま入る。
 複数の区にまたがるメッシュは、多数を占めた区に寄せる（件数も残す）。
 
-  cd /home/kojima/work/kjishin && /usr/bin/python3 scripts/build_ward_stats.py
+  cd kjishin && .venv/bin/python scripts/build_ward_stats.py
 """
 from __future__ import annotations
 
