@@ -34,9 +34,11 @@ from shapely.geometry import shape
 from shapely.ops import transform as shp_transform
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW = Path("/mnt/data/kjishin/chiban")
-DB_REAL = Path("/mnt/data/kjishin/db/chiban.sqlite")
+# 保存先は環境変数で変えられる（既定はリポジトリの中）。
+# DB は別名（.new）に作ってから置き換えるので、途中で止まっても今のデータは消えない。
+RAW = Path(os.environ.get("KJISHIN_CHIBAN_RAW", str(ROOT / "raw" / "chiban")))
 DB_LINK = ROOT / "data" / "chiban.sqlite"
+DB_REAL = Path(os.environ.get("KJISHIN_CHIBAN_DB", str(DB_LINK)))
 
 ZIPS = {
     "sakae": "https://data.bodik.jp/dataset/efcfabb1-1e3b-4020-8342-50916d342303/resource/"
@@ -120,11 +122,16 @@ def load_tyoutyou() -> dict[str, str]:
 
 
 def main() -> int:
-    DB_REAL.parent.mkdir(parents=True, exist_ok=True)
+    target = DB_REAL.resolve() if DB_REAL.is_symlink() else DB_REAL
+    target.parent.mkdir(parents=True, exist_ok=True)
+    RAW.mkdir(parents=True, exist_ok=True)
     names = load_tyoutyou()
     print(f"町丁コード: {len(names):,} 件")
 
-    conn = sqlite3.connect(DB_REAL)
+    tmp = target.with_name(target.name + ".new")
+    if tmp.exists():
+        tmp.unlink()
+    conn = sqlite3.connect(tmp)
     conn.executescript("""
         PRAGMA journal_mode=OFF;
         PRAGMA synchronous=OFF;
@@ -189,13 +196,15 @@ def main() -> int:
     conn.commit()
     n = conn.execute("SELECT COUNT(*) FROM parcel").fetchone()[0]
     conn.close()
+    os.replace(tmp, target)
 
     DB_LINK.parent.mkdir(parents=True, exist_ok=True)
-    if DB_LINK.is_symlink() or DB_LINK.exists():
-        DB_LINK.unlink()
-    DB_LINK.symlink_to(DB_REAL)
-    print(f"\n合計 {n:,} 筆／DB {DB_REAL} （{DB_REAL.stat().st_size/1e9:.2f} GB）")
-    print(f"symlink: {DB_LINK} → {DB_REAL}")
+    if DB_LINK.resolve() != target.resolve():
+        if DB_LINK.is_symlink() or DB_LINK.exists():
+            DB_LINK.unlink()
+        DB_LINK.symlink_to(target)
+        print(f"symlink: {DB_LINK} → {target}")
+    print(f"\n合計 {n:,} 筆／DB {target} （{target.stat().st_size/1e9:.2f} GB）")
     return 0
 
 

@@ -14,3 +14,5 @@ __pycache__/
 *.bak-*
 data/raw/
 data/tiles/
+raw/
+data/*.sqlite*

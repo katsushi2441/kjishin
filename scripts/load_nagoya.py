@@ -28,7 +28,7 @@ import shapefile  # pyshp
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-RAW = Path(os.environ.get("KJISHIN_RAW_DIR", "/mnt/data/kjishin/raw"))
+RAW = Path(os.environ.get("KJISHIN_RAW_DIR", str(ROOT / "raw")))
 DB = ROOT / "data" / "kjishin.sqlite"
 UA = {"User-Agent": "kjishin/1.0 (kurage.exbridge.jp)"}
 VINTAGE = "令和7年8月時点（想定は平成26年2月公表の南海トラフ地震・最大クラス）"

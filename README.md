@@ -80,26 +80,23 @@ python3 -m venv .venv
 
 ### 震度・液状化の取り込み（約5秒）
 
-取得した ZIP の置き場所を `KJISHIN_RAW_DIR` で指定します。指定しないとコード内の固定の場所に書こうとし、
-その場所が無い・書けない環境では止まります。
+取得した ZIP は、既定ではリポジトリの中の `raw/` に置きます。別の場所にするときは `KJISHIN_RAW_DIR` で指定します。
 
 ```bash
-KJISHIN_RAW_DIR=$PWD/raw .venv/bin/python scripts/load_nagoya.py
+.venv/bin/python scripts/load_nagoya.py
 # 合計 126,385 メッシュ／計測震度 4.65〜6.77／液状化の判定対象外 35,595
 ```
 
 ### 地番参考図の取り込み（約3〜4分）
 
-**注意**: `scripts/load_chiban.py` は ZIP の置き場所（`RAW`）と DB の実体（`DB_REAL`）がファイル冒頭で
-固定の場所になっていて、環境変数では変えられません。実行前に、この2行を自分の環境の場所
-（例: `ROOT / "raw_chiban"` と `ROOT / "dbreal" / "chiban.sqlite"`）に書き換えてください。
-また `RAW` のフォルダを先に作っておかないと、最初の町丁コードの保存で `FileNotFoundError` になります。
+ZIP は既定で `raw/chiban/`、DB は `data/chiban.sqlite` に作ります。別のディスクに置くときは
+`KJISHIN_CHIBAN_RAW`（ZIP の置き場所）と `KJISHIN_CHIBAN_DB`（DB の実体）を指定します。
+`KJISHIN_CHIBAN_DB` を指定すると、`data/chiban.sqlite` はその実体へのシンボリックリンクになります。
+DB は別名（`.new`）で作ってから置き換えるので、途中で止まっても前のデータは消えません。
 
 ```bash
-mkdir -p raw_chiban          # RAW に指定したフォルダ
 .venv/bin/python scripts/load_chiban.py
 # 合計 982,180 筆／DB …/chiban.sqlite （0.55 GB）
-# data/chiban.sqlite は DB_REAL へのシンボリックリンクになる
 ```
 
 ### 起動と確認

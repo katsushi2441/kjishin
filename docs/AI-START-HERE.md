@@ -4,7 +4,7 @@ FastAPI ＋ SQLite(R*Tree) ＋ shapely ＋ pyproj。データは名古屋市オ�
 
 ## 先に読むもの
 - `README.md` の「液状化の『判定対象外』」と「座標系の罠」。とくに「判定対象外」（負のPL値）と「範囲外」（名古屋市外・status='outside'）の区別。
-- `README.md` の「動かす」。`load_chiban.py` は保存先がファイル冒頭で固定なので、別の環境では書き換えが要る。
+- `README.md` の「動かす」。保存先は既定でリポジトリの中（`raw/`・`data/`）。変えるときは `KJISHIN_RAW_DIR`・`KJISHIN_CHIBAN_RAW`・`KJISHIN_CHIBAN_DB`。
 - `app/codes.py` の冒頭コメント。**PL値の負の値をどう扱うか**の根拠が書いてある。
 
 ## やりがちな誤り
