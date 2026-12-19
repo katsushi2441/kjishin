@@ -56,14 +56,78 @@ claude mcp add kjishin -- /path/to/kjishin/.venv/bin/python /path/to/kjishin/kji
 読むだけで書き込む口は無い。**判定は製品本体の関数をそのまま呼ぶ**ので画面と食い違わない。
 notes（予測であって確定ではない等）を必ず一緒に返し、AIが数字だけ抜いて断言しないようにしている。
 
-## 動かす
+## 動かす（自分の環境に構築する）
 
+2026-12-19 に、GitHub から新しく取得したコピーで次の手順を最後まで実行して確かめました。
+
+### 動作条件
+
+- Linux（Ubuntu 22.04 で確認）
+- **Python 3.10 以上**（3.10.12 で全工程を確認）。3.8・3.9 でも pip が古い版のライブラリを選んで動きましたが、
+  保守が終わった版なので勧めません。
+- ディスク 約1.6GB（取得した ZIP 約0.9GB・地番の DB 約0.55GB・震度の DB 約24MB）。取り込み後は ZIP を消せます。
+- インターネット接続（取り込み時のデータ取得と、住所から位置を引く国土地理院のAPI）
+- PostGIS・Docker・GDAL は要りません。
+
+### 取得と依存
+
+```bash
+git clone https://github.com/katsushi2441/kjishin.git
+cd kjishin
+python3 -m venv .venv
+.venv/bin/pip install fastapi "uvicorn[standard]" jinja2 requests shapely pyproj pyshp
 ```
-.venv/bin/python scripts/load_nagoya.py   # 震度・液状化
-.venv/bin/python scripts/load_chiban.py   # 地番参考図（約4分・DBは /mnt/data に置いてsymlink）
-systemctl --user enable --now kjishin.service
-bash scripts/deploy_proxy.sh
+
+### 震度・液状化の取り込み（約5秒）
+
+取得した ZIP の置き場所を `KJISHIN_RAW_DIR` で指定します。指定しないとコード内の固定の場所に書こうとし、
+その場所が無い・書けない環境では止まります。
+
+```bash
+KJISHIN_RAW_DIR=$PWD/raw .venv/bin/python scripts/load_nagoya.py
+# 合計 126,385 メッシュ／計測震度 4.65〜6.77／液状化の判定対象外 35,595
 ```
+
+### 地番参考図の取り込み（約3〜4分）
+
+**注意**: `scripts/load_chiban.py` は ZIP の置き場所（`RAW`）と DB の実体（`DB_REAL`）がファイル冒頭で
+固定の場所になっていて、環境変数では変えられません。実行前に、この2行を自分の環境の場所
+（例: `ROOT / "raw_chiban"` と `ROOT / "dbreal" / "chiban.sqlite"`）に書き換えてください。
+また `RAW` のフォルダを先に作っておかないと、最初の町丁コードの保存で `FileNotFoundError` になります。
+
+```bash
+mkdir -p raw_chiban          # RAW に指定したフォルダ
+.venv/bin/python scripts/load_chiban.py
+# 合計 982,180 筆／DB …/chiban.sqlite （0.55 GB）
+# data/chiban.sqlite は DB_REAL へのシンボリックリンクになる
+```
+
+### 起動と確認
+
+```bash
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+ポート番号は例です。別の端末から:
+
+```bash
+curl http://127.0.0.1:8000/healthz
+# {"ok":true,"mesh":126385,"parcels":982180,"vintage":"令和7年8月時点（…）"}
+curl -G http://127.0.0.1:8000/api/check --data-urlencode 'q=中川区富田町大字春田字上野田1444-3'
+# "status":"inside","parcel":"1444-3","shindo":"震度6強","liquefaction":"液状化の危険度が極めて高い"
+curl -G http://127.0.0.1:8000/api/check --data-urlencode 'q=中区栄3丁目1-1'
+# 筆にかかる5メッシュの幅で "shindo_i_min":5.893,"shindo_i_max":5.924
+curl -G http://127.0.0.1:8000/api/check --data-urlencode 'q=名古屋市千種区東山元町'
+# "liquefaction":"液状化の判定対象外"
+curl -G http://127.0.0.1:8000/api/check --data-urlencode 'q=愛知県豊田市一色町'
+# "status":"outside"（名古屋市外）
+```
+
+地番は「区名＋町丁名＋地番」で入れます（「名古屋市」は省略可、「3丁目」は「三丁目」に読み替えます）。
+`lat`・`lon` を渡すこともできます。
+
+常駐させる場合は `systemd/kjishin.service` の `WorkingDirectory`・`ExecStart` のパスとポートを書き換えて使います。
+`scripts/deploy_proxy.sh` は当社の公開用で、自分の環境では使いません。
 
 PostGISもDockerも要らない。メッシュは矩形なので SQLite の R*Tree だけで 0.2ms。
 
